@@ -190,6 +190,23 @@
       await load()
     }catch(e){if(e instanceof Error)error.value=e.message}
   }
+  async function detachLegacy(){
+    const d=detail.value
+    if(!d?.employeeId || saving.value) return
+    saving.value=true
+    try{
+      const {value}=await ElMessageBox.prompt(
+        '這會解除員工連結、停用此後台帳號和既有指派，並撤銷舊登入。不會修改員工帳號。若要再使用，須重設管理員密碼並重新授權。',
+        '解除舊連結並停用',{inputPattern:/\S/,inputErrorMessage:'請填寫原因'}
+      )
+      await adminCall(z.object({id:z.number()}),'users/'+d.id,{
+        employeeId:null,expectedVersion:d.version,reason:value
+      },'PATCH')
+      ElMessage.success('已解除舊連結，管理員帳號已停用')
+      await load()
+    }catch(e){ if(e instanceof Error) error.value=e.message }
+    finally{ saving.value=false }
+  }
   async function changeAccess() {
     if (!detail.value || !maintenance.value || saving.value) return
     saving.value = true
@@ -301,6 +318,7 @@
     <el-alert v-if="detail?.employeeId" type="warning" title="這是舊版曾連結的後台帳號，須核對權限後改為獨立帳號。" :closable="false" />
     <el-alert v-if="detail?.transferPending" type="warning" title="員工已跨公司轉任，目前仍保留原有權限。請核對指派後選擇保留或停用帳號。" :closable="false"/>
     <div v-if="detail" class="maintenance">
+      <el-button v-if="detail.employeeId && detail.id !== admin?.id && can('system.users.edit') && can('system.users.assign') && allowed('status') && allowed('reset')" :loading="saving" @click="detachLegacy">解除舊連結並停用</el-button>
       <el-button v-if="detail.transferPending && allowed('status') && can('system.users.assign')" @click="retain">保留原有權限</el-button>
       <el-button v-if="can('system.users.edit') && detail.id !== admin?.id" @click="openEdit"
         >編輯帳號</el-button

@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { randomBytes } from 'node:crypto'
+import { passwordHash } from './employee-session.js'
 import { z } from 'zod'
 import type { Database } from './db.js'
 import { ApiError } from './errors.js'
@@ -153,46 +155,43 @@ export function registerAdminExtras(
         employeeId: input.employeeId === undefined ? target.employee_id : input.employeeId
       }
       if (target.version !== data.version) throw new ApiError(409, '請重新整理帳號')
-      const c = target.company_id
-      if (data.employeeId !== target.employee_id) {
-        if (target.standing || !permitted(u, c, 'system.users.assign'))
-          throw new ApiError(403, '無權變更員工連結')
-        const scopes = await tx.query<{ company_id: number; permission: string }>(
-          'SELECT a.company_id,p.permission FROM admin_group_assignments a JOIN group_permissions p ON p.group_id=a.group_id WHERE a.account_id=$1 AND a.enabled',
+      const detach = data.employeeId !== target.employee_id
+      if (detach) {
+        const [operator] = await tx.query<{ independent: boolean }>(
+          'SELECT (employee_id IS NULL) AS independent FROM admin_accounts WHERE id=$1 AND enabled',
+          [u.id]
+        )
+        const scopes = await tx.query<{ company_id: number; permission: string | null }>(
+          'SELECT a.company_id,p.permission FROM admin_group_assignments a LEFT JOIN group_permissions p ON p.group_id=a.group_id WHERE a.account_id=$1 AND a.enabled',
           [id]
         )
+        const maintenance = ['system.users.assign', 'system.users.status', 'system.users.reset']
         if (
-          scopes.some(
-            (g) =>
-              !permitted(u, g.company_id, 'system.users.assign') ||
-              !permitted(u, g.company_id, g.permission)
-          )
+          target.standing || !operator?.independent ||
+          !maintenance.every(key => permitted(u,target.company_id,key)) ||
+          scopes.some(g => !maintenance.every(key => permitted(u,g.company_id,key)) ||
+            (g.permission !== null && !permitted(u,g.company_id,g.permission)))
+        ) throw new ApiError(403, '請由具完整授權範圍的獨立管理員解除舊連結')
+        await tx.query(
+          `UPDATE admin_accounts SET display_name=$1,employee_id=NULL,enabled=false,requires_reassignment=true,
+            independent_reset_required=true,password_hash=$2,failures=0,locked_until=NULL,version=version+1 WHERE id=$3`,
+          [data.displayName,await passwordHash(randomBytes(32).toString('hex')),id]
         )
-          throw new ApiError(403, '超出管理範圍')
-        if (
-          data.employeeId &&
-          !(
-            await tx.query(
-              "SELECT 1 FROM employees WHERE id=$1 AND company_id=$2 AND status='active' FOR SHARE",
-              [data.employeeId, c]
-            )
-          ).length
-        )
-          throw new ApiError(422, '請選擇同公司在職員工')
-        await tx.query('DELETE FROM admin_sessions WHERE account_id=$1', [id])
+        await tx.query('UPDATE admin_group_assignments SET enabled=false,version=version+1 WHERE account_id=$1 AND enabled',[id])
+        await tx.query('DELETE FROM admin_sessions WHERE account_id=$1',[id])
+        await tx.query("UPDATE outbox_events SET delivered_at=now() WHERE kind='admin.transfer' AND record_id=$1 AND delivered_at IS NULL",[String(id)])
+      } else {
+        await tx.query('UPDATE admin_accounts SET display_name=$1,version=version+1 WHERE id=$2',[data.displayName,id])
       }
       await tx.query(
-        'UPDATE admin_accounts SET display_name=$1,employee_id=$2,version=version+1 WHERE id=$3',
-        [data.displayName, data.employeeId, id]
-      )
-      await tx.query(
-        "INSERT INTO audit_events(actor,action,entity_type,entity_id,reason,before_summary,after_summary) VALUES($1,'edit','admin_account',$2,$3,$4,$5)",
+        "INSERT INTO audit_events(actor,action,entity_type,entity_id,reason,before_summary,after_summary) VALUES($1,$2,'admin_account',$3,$4,$5,$6)",
         [
           'admin:' + u.id,
+          detach ? 'detach_legacy_employee' : 'edit',
           String(id),
           data.reason,
-          JSON.stringify(target),
-          JSON.stringify({ displayName: data.displayName, employeeId: data.employeeId })
+          JSON.stringify({displayName:target.display_name,legacyLinked:target.employee_id !== null}),
+          JSON.stringify({displayName:data.displayName,legacyLinked:data.employeeId !== null,...(detach ? {enabled:false,resetRequired:true} : {})})
         ]
       )
       return { id, version: data.version + 1 }

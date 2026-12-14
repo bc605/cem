@@ -299,13 +299,14 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
             const [target] = await tx.query<{
               standing: boolean
               requires_reassignment: boolean
+              independent_reset_required: boolean
               employee_id: string | null
               company_id: number
               enabled: boolean
               version: number
               password_hash: string
             }>(
-              'SELECT company_id,enabled,version,password_hash,standing,employee_id,requires_reassignment FROM admin_accounts WHERE id=$1 FOR UPDATE',
+              'SELECT company_id,enabled,version,password_hash,standing,employee_id,requires_reassignment,independent_reset_required FROM admin_accounts WHERE id=$1 FOR UPDATE',
               [id]
             )
             const can = (company: number, permission: string) =>
@@ -341,6 +342,8 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
               return {ok:true}
             }
             if (data.action === 'status') {
+              if(data.enabled && target.independent_reset_required)
+                throw new ApiError(409,'解除連結後須先重設獨立的管理員密碼')
               if(!data.enabled)await tx.query("UPDATE outbox_events SET delivered_at=now() WHERE kind='admin.transfer' AND record_id=$1 AND delivered_at IS NULL",[String(id)])
               if (
                 data.enabled &&
@@ -352,7 +355,7 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
                   )
                 ).length
               )
-                throw new ApiError(409, '調動後須先重新指派權限')
+                throw new ApiError(409, '須先重新指派權限')
               if (
                 data.enabled &&
                 target.employee_id &&
@@ -373,7 +376,7 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
               if (await matchesPassword(data.password, target.password_hash))
                 throw new ApiError(422, '新密碼須與目前密碼不同')
               await tx.query(
-                'UPDATE admin_accounts SET password_hash=$2,failures=0,locked_until=NULL,version=version+1 WHERE id=$1',
+                'UPDATE admin_accounts SET password_hash=$2,failures=0,locked_until=NULL,independent_reset_required=false,version=version+1 WHERE id=$1',
                 [id, await passwordHash(data.password)]
               )
             }

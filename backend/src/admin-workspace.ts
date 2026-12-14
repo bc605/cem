@@ -12,6 +12,7 @@ import { registerEmployeeProfile } from './employee-profile.js'
 import { registerDashboard } from './dashboard.js'
 import { registerPayroll } from './payroll.js'
 import { registerFinance } from './finance.js'
+import { registerCashbook } from './admin-cashbook.js'
 import { createHash, randomBytes } from 'node:crypto'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
@@ -192,6 +193,7 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
           registerAdminAttendance(api,db,req=>identities.get(req)!,true)
           registerPeopleRecords(api,db,req=>identities.get(req)!,true)
           registerAdminExtras(api, db, (req) => identities.get(req)!)
+          registerCashbook(api, db, (req) => identities.get(req)!)
           registerResources(api, db, (req) => identities.get(req)!)
         } else {
           registerEmployeeProfile(api, db, (req) => identities.get(req)!)

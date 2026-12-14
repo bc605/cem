@@ -8,6 +8,7 @@ import { adminWrite } from './admin-contract.js'
 import type { AdminIdentity } from './admin-scope.js'
 import { idSchema, paging } from './finance-scope.js'
 import { officeAccess, rights } from './system-content.js'
+import { taipeiDate } from './probation.js'
 
 const targetId = (req: FastifyRequest) => z.object({ id: idSchema }).parse(req.params).id
 const permitted = (user: AdminIdentity, company: number, key: string) =>
@@ -54,6 +55,14 @@ export function registerAdminExtras(
         [u.id, key]
       )
       cards.push({ label, path, value: row!.value })
+    }
+    const month=taipeiDate().slice(0,7)
+    if(visible.some(g=>g.permission==='attendance.view')){
+      const [pending]=await db.query<{value:number}>(
+        "SELECT count(*)::int AS value FROM employee_punch_requests r JOIN LATERAL employee_scope_at(r.employee_id,NULL) e ON true WHERE r.status='pending' AND r.work_date>=($2||'-01')::date AND r.work_date<($2||'-01')::date+interval '1 month' AND EXISTS(SELECT 1 FROM admin_effective_grants g WHERE g.account_id=$1 AND g.permission='attendance.view' AND g.company_id=e.company_id AND (g.department_id IS NULL OR g.department_id=e.department_id))",
+        [u.id,month]
+      )
+      cards.unshift({label:'本月待審補卡', value:pending!.value,path:'/hr/people/clock?month='+month+'&status=pending'})
     }
     return { cards }
   })

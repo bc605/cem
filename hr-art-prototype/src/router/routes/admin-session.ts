@@ -107,7 +107,9 @@ export const adminPages = [
     name: 'AdminFinance-' + path,
     meta: { title, permission: permission! },
     props: { kind: path },
-    component: () => import('@/views/finance/admin-register.vue')
+    component: path === 'cash-records'
+      ? () => import('@/views/finance/simple-cashbook.vue')
+      : () => import('@/views/finance/admin-register.vue')
   })),
   {
     path: '/finance/reports',

@@ -11,6 +11,7 @@ const identity = z.object({
     z.object({
       permission: z.string(),
       companyId: z.number(),
+      company: z.string().optional(),
       departmentId: z.number(),
       inheritable: z.boolean(),
     })
@@ -45,7 +46,7 @@ export function adminCall<T>(
     profile ||
     staff ||
     path.startsWith('hr/employment-changes') ||
-    /^(session|users|permissions|permission-groups|audit-events|options|workspace|hr\/(organization|companies|departments|teams|positions)|finance\/register)(\/|\?|$)/.test(
+    /^(session|users|permissions|permission-groups|audit-events|options|workspace|hr\/(organization|companies|departments|teams|positions)|finance\/(register|cashbook))(\/|\?|$)/.test(
       path
     )
   const options: RequestInit | undefined =

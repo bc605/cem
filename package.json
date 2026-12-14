@@ -1,0 +1,9 @@
+{
+  "name": "hikari-hr-verification",
+  "private": true,
+  "engines": { "node": "24.22.3", "pnpm": "11.25.0" },
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "verify": "node scripts/verify.mjs"
+  }
+}

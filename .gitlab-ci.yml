@@ -1,0 +1,8 @@
+verify:
+  image: node:24.22.3
+  script:
+    - npm install --global pnpm@11.25.0
+    - pnpm --dir backend install --frozen-lockfile
+    - pnpm --dir hr-art-prototype install --frozen-lockfile
+    - cp hr-art-prototype/.env.example hr-art-prototype/.env
+    - pnpm verify

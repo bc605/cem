@@ -1,0 +1,90 @@
+/* 正式後台的版面規範見 docs/design/ADMIN_UI_STANDARD.md */
+.admin-page {
+  --admin-gap: 16px;
+  --admin-pad: 20px;
+  --admin-surface-border: 1px solid var(--art-card-border, var(--el-border-color-light));
+}
+.admin-page .admin-section-label {
+  margin: 0 2px 8px;
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: .04em;
+}
+.admin-page > :is(.hr-admin, .finance-page, .admin-stack) {
+  display: grid;
+  gap: var(--admin-gap);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+}
+.admin-page > section > :is(header, .bar):first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 0 2px;
+  gap: 12px;
+}
+.admin-page :is(section, main) h1 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 36px;
+  margin: 0;
+  color: var(--el-text-color-primary);
+}
+.admin-page .admin-surface,
+.admin-page > :is(.hr-admin, .finance-page, .admin-stack) > :is(.el-tabs, .art-table, .hr-paged-list, .el-form--inline, .filters, .editor, .el-scrollbar, .el-descriptions) {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--admin-pad);
+  background: var(--default-box-color);
+  border: var(--admin-surface-border);
+  border-radius: var(--custom-radius, 8px);
+}
+.admin-page :is(section > .el-form--inline, .admin-query) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+.admin-page :is(section > .el-form--inline, .admin-query) > .el-form-item { margin: 0; min-width: 0; max-width: 100%; }
+.admin-page .admin-query .el-form-item__label { white-space: nowrap; line-height: 36px; height: 36px; }
+.admin-page .admin-query .el-form-item__content { min-width: 0; }
+.admin-page .admin-query .el-input { width: 260px; max-width: 100%; }
+.admin-page .admin-query .el-date-editor { width: 158px; }
+.admin-page form.admin-query .el-form-item .el-select { width: 180px; }
+@media (min-width: 768px) and (max-width: 1399px) {
+  .admin-page form.admin-query:has(> :nth-child(4)) .el-form-item .el-select { width: 152px; }
+  .admin-page form.admin-query:has(> :nth-child(4)) .el-input:not(.el-date-editor) { width: 184px; }
+}
+@media (min-width: 768px) {
+  .admin-page .admin-query .el-form-item__content:has(> .el-select) { min-width: 152px; }
+  .admin-page .admin-query .el-form-item__content:has(> .scope-picker) { min-width: 254px; }
+}
+.admin-page :is(section > .el-form--inline, .admin-query) > .query-buttons { margin-left: auto; }
+.admin-page .admin-query .query-buttons .el-form-item__content { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-page .admin-query .query-buttons .el-button { margin: 0; }
+.admin-page > .finance-page > .el-pagination { justify-content: flex-end; margin-top: 0; flex-wrap: wrap; }
+.admin-page .admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+.admin-page .admin-stats > div {
+  display: grid;
+  gap: 6px;
+  padding: 18px 20px;
+  color: var(--el-text-color-secondary);
+  border-radius: 10px;
+}
+.admin-page .admin-stats strong { font-size: 24px; line-height: 36px; color: var(--el-text-color-primary); }
+.admin-page .admin-stats small { font-size: 12px; }
+@media (max-width: 767px) {
+  .admin-page { --admin-gap: 12px; --admin-pad: 12px; }
+  .admin-page :is(section > .el-form--inline, .admin-query) > .el-form-item,
+  .admin-page form.admin-query .el-form-item :is(.el-input, .el-select) { width: 100%; min-width: 0; }
+  .admin-page .admin-query .query-buttons .el-form-item__content { justify-content: flex-end; }
+  .admin-page .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

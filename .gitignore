@@ -1,0 +1,12 @@
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/.data/
+**/.pnpm-store/
+**/.env
+**/.env.local
+**/*.local
+**/*.log
+**/.codex-vite.*
+**/.DS_Store
+/outputs/v04-admin-check/

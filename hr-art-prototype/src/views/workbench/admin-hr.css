@@ -1,0 +1,37 @@
+.hr-admin h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+.hr-admin header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.hr-admin header .el-input {
+  max-width: 340px;
+}
+form {
+  display: grid;
+  gap: 14px;
+}
+label {
+  display: grid;
+  gap: 6px;
+  color: var(--el-text-color-regular);
+}
+label > .el-select,
+label > .el-input {
+  min-width: 0;
+  width: 100%;
+}
+p[role='alert'] {
+  color: var(--el-color-danger);
+}
+.el-pagination {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}

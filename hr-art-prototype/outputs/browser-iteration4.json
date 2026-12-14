@@ -1,0 +1,38 @@
+{
+  "results": [
+    {
+      "name": "WD-06 v3→v4實際重載保存，舊摘要不猜工時、缺時間明確錯誤，既有快照保留",
+      "result": "PASS"
+    },
+    {
+      "name": "WD-09 時間錯誤保留輸入且不保存；值班时间/固定星期/行事曆→完整群組→個別指派可操作",
+      "result": "PASS"
+    },
+    {
+      "name": "WD-01/02/03/04/08/10 自動推導480分鐘、週三休假/週六工作/排班跳過、取消無異動、重跑冪等、台北時間及來源篩選",
+      "result": "PASS"
+    },
+    {
+      "name": "WD-12 日期變更使預覽失效，重查失敗清除舊結果，不可保存",
+      "result": "PASS"
+    },
+    {
+      "name": "WD-11 工作改放假追加取消修訂，再改回工作仍同人同日唯一，重跑不增修訂",
+      "result": "PASS"
+    },
+    {
+      "name": "WD-05/07 指派生效邊界來源正確，月結/未月結混批全拒絕，舊快照不變",
+      "result": "PASS"
+    },
+    {
+      "name": "三角色：人資/管理員可預覽，薪資角色工作日頁直連與功能拒絕",
+      "result": "PASS"
+    },
+    {
+      "name": "壞v4 currentRevision載入拒絕且原始字串不覆寫",
+      "result": "PASS"
+    }
+  ],
+  "pageErrors": [],
+  "timezone": "America/Los_Angeles; application Asia/Taipei"
+}

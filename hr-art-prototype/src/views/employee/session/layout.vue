@@ -5,7 +5,6 @@
   import { signedIn, signOut } from '@/api/hr/session'
   import { allowedPage } from '@/router/routes/employee-session'
   import { employeePages } from '@/router/routes/portal'
-  import BackOffice from '@/views/workbench/back-office.vue'
   const route=useRoute(),router=useRouter()
   const groups=['首頁','出勤','申請','通知','我的']
   const pages=computed(()=>employeePages.filter(p=>allowedPage(p.meta)))
@@ -17,8 +16,7 @@
   }
 </script>
 <template>
-  <BackOffice v-if="!route.path.startsWith('/employee/')" @logout="logout"/>
-  <div v-else class="portal">
+  <div class="portal">
     <header><div><strong>員工前台</strong><span>{{signedIn?.name}}</span></div><el-button text @click="logout">登出</el-button></header>
     <nav aria-label="員工前台主選單" class="main-nav"><RouterLink v-for="g in groups" :key="g" :to="pages.find(p=>p.meta.section===g)!.path" :class="{active:section===g}" :aria-current="section===g?'location':undefined">{{g}}</RouterLink></nav>
     <main><nav v-if="destinations.length>1" :aria-label="section+'功能'" class="sub-nav"><RouterLink v-for="p in destinations" :key="p.path" :to="p.path">{{p.meta.title}}</RouterLink></nav>

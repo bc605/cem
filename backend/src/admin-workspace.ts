@@ -420,6 +420,8 @@ export function registerAdminWorkspace(app: FastifyInstance, db: Database) {
             )
           )
             throw new ApiError(403, '缺少該公司的帳號建立權')
+          if (v2 && data.employeeId !== null)
+            throw new ApiError(422, '後台帳號須獨立建立，不可連結員工')
           const hash = await passwordHash(data.password)
           const user = await adminWrite(db, req, async (tx, current) => {
             for (const permission of ['system.users.view', 'system.users.create'])

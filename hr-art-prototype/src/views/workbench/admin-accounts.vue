@@ -60,7 +60,6 @@
     login: '',
     displayName: '',
     password: '',
-    employeeId: '',
     companyId: companies.value[0]?.companyId,
     enabled: true
   })
@@ -124,23 +123,6 @@
       }
     })
   }
-  const employeeOptions = ref<{ id: string; label: string }[]>([])
-  let employeeRequest = 0
-  async function loadEmployees(keyword = '') {
-    const company = form.value.companyId,
-      request = ++employeeRequest
-    if (!company) return
-    try {
-      const items = await adminCall(
-        z.array(z.object({ id: z.string(), label: z.string() })),
-        'options/employees?companyId=' + company + '&keyword=' + encodeURIComponent(keyword)
-      )
-      if (request === employeeRequest && company === form.value.companyId)
-        employeeOptions.value = items
-    } catch (e) {
-      formError.value = (e as Error).message
-    }
-  }
   const editing = ref(false)
   function can(key: string) {
     return admin.value?.grants.some(
@@ -154,13 +136,11 @@
       ...blank(),
       login: d.login,
       companyId: d.companyId,
-      displayName: d.displayName,
-      employeeId: d.employeeId ?? ''
+      displayName: d.displayName
     }
     reason.value = ''
     formError.value = ''
     create.value = true
-    void loadEmployees()
   }
   async function designate() {
     const d = detail.value!
@@ -257,7 +237,6 @@
   function openForm() {
     editing.value = false
     form.value = blank()
-    void loadEmployees()
     formError.value = ''
     create.value = true
   }
@@ -272,7 +251,6 @@
           'users/' + detail.value.id,
           {
             displayName: form.value.displayName,
-            employeeId: form.value.employeeId || null,
             expectedVersion: detail.value.version,
             reason: reason.value
           },
@@ -287,8 +265,7 @@
         companyId: form.value.companyId,
         initialPassword: form.value.password,
         displayName: form.value.displayName || form.value.login,
-        enabled: form.value.enabled,
-        employeeId: form.value.employeeId?.trim() || null
+        enabled: form.value.enabled
       })
       create.value = false
       form.value = blank()
@@ -317,16 +294,11 @@
         <el-tag v-if="detail.standing">常備帳號</el-tag></el-descriptions-item
       >
       <el-descriptions-item label="公司">{{ detail.company }}</el-descriptions-item>
-      <el-descriptions-item label="員工所屬部門">{{
-        detail.department || '—'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="連結員工">{{
-        detail.employeeId || '未連結'
-      }}</el-descriptions-item>
       <el-descriptions-item label="帳號狀態">{{
         detail.enabled ? '已啟用' : '停用'
       }}</el-descriptions-item>
     </el-descriptions>
+    <el-alert v-if="detail?.employeeId" type="warning" title="這是舊版曾連結的後台帳號，須核對權限後改為獨立帳號。" :closable="false" />
     <el-alert v-if="detail?.transferPending" type="warning" title="員工已跨公司轉任，目前仍保留原有權限。請核對指派後選擇保留或停用帳號。" :closable="false"/>
     <div v-if="detail" class="maintenance">
       <el-button v-if="detail.transferPending && allowed('status') && can('system.users.assign')" @click="retain">保留原有權限</el-button>
@@ -465,11 +437,6 @@
           >公司<el-select
             :disabled="editing"
             v-model="form.companyId"
-            @change="() => {
-              form.employeeId = ''
-              employeeOptions = []
-              loadEmployees()
-            }"
             ><el-option
               v-for="g in companies"
               :key="g.companyId"
@@ -495,21 +462,6 @@
             required
             placeholder="至少 12 個字元"
         /></label>
-        <label
-          >連結員工（選填）<el-select
-            v-model="form.employeeId"
-            :disabled="editing && (detail?.standing || !can('system.users.assign'))"
-            clearable
-            remote
-            filterable
-            :remote-method="loadEmployees"
-            placeholder="搜尋工號或姓名"
-            ><el-option
-              v-for="item in employeeOptions"
-              :key="item.id"
-              :label="item.label"
-              :value="item.id" /></el-select
-        ></label>
         <label v-if="editing"
           >異動原因<el-input v-model.trim="reason" required maxlength="500"
         /></label>

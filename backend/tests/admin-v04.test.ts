@@ -89,7 +89,7 @@ test('v0.4 公司隔離、常備交接、角色預覽、帳號生命週期及命
     )
     await send('finance/register/subjects')
     await send('finance/register/cash-records')
-    await send('options/employees?companyId=2', 403)
+    await send('options/employees?companyId=2', 404)
     const groupInput = {
       companyId: '1',
       name: '限定人事',
@@ -118,21 +118,24 @@ test('v0.4 公司隔離、常備交接、角色預覽、帳號生命週期及命
       login: 'second',
       displayName: '測試管理員',
       initialPassword: pw,
-      companyId: '1',
-      employeeId: 'E'
+      companyId: '1'
     }
     const a = await send('users', 201, create, 'create')
     assert.equal((await send('users', 201, create, 'create')).id, a.id)
-    await send('users', 409, { ...create, login: 'third' })
+    await send('users', 409, create)
+    await send('users', 422, { ...create, login: 'third', employeeId: 'E' })
     await send('users', 422, { ...create, login: 'fourth', employeeId: 'F' })
     await send('users', 403, { ...create, login: 'other', employeeId: null, companyId: 2 })
     assert.equal((await send('users?status=enabled&companyId=1&keyword=測試')).total, 1)
     const user = 'users/' + a.id
-    await send(user + '/standing', 409, { expectedVersion: 1, reason: '不得連結' })
+    await send(user, 422, { employeeId: 'E', expectedVersion: 1, reason: '不得連結' }, undefined, 'PATCH')
+    // Simulate a legacy linked account restored from an older installation.
+    await db.query("UPDATE admin_accounts SET employee_id='E' WHERE id=$1", [a.id])
+    await send(user + '/standing', 409, { expectedVersion: 1, reason: '舊連結未處理' })
     await send(
       user,
       200,
-      { displayName: '新名稱', employeeId: 'E', expectedVersion: 1, reason: '修改' },
+      { displayName: '新名稱', expectedVersion: 1, reason: '修改' },
       undefined,
       'PATCH'
     )

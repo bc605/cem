@@ -91,22 +91,8 @@ export function registerAdminExtras(
     )
     return { items, total: count!.n, page, pageSize }
   })
-  api.get('/options/employees', async (req) => {
-    const { companyId, keyword } = z
-      .object({ companyId: idSchema, keyword: z.string().trim().max(100).default('') })
-      .parse(req.query)
-    const u = identity(req)
-    if (
-      !permitted(u, companyId, 'system.users.view') ||
-      !['create', 'edit'].some((p) => permitted(u, companyId, 'system.users.' + p))
-    )
-      throw new ApiError(403, '無帳號維護權')
-    return db.query(
-      `SELECT e.id,concat_ws(' · ',c.name,e.employee_no,e.name) AS label FROM employees e JOIN companies c ON c.id=e.company_id
-    WHERE e.company_id=$1 AND e.status='active' AND NOT EXISTS(SELECT 1 FROM admin_accounts a WHERE a.employee_id=e.id)
-    AND concat_ws(' ',e.employee_no,e.name) ILIKE '%'||$2||'%' ORDER BY e.id LIMIT 50`,
-      [companyId, keyword]
-    )
+  api.get('/options/employees', async () => {
+    throw new ApiError(404, '後台帳號不提供員工連結')
   })
   api.post('/users/:id/preview', async (req) => {
     const id = targetId(req),
@@ -145,6 +131,7 @@ export function registerAdminExtras(
       })
       .refine((x) => x.displayName !== undefined || x.employeeId !== undefined)
       .parse(req.body)
+    if (input.employeeId) throw new ApiError(422, '後台帳號不可連結員工')
     return adminWrite(db, req, async (tx, u) => {
       const [target] = await tx.query<{
         company_id: number

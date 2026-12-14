@@ -25,7 +25,7 @@ test('補卡重送不新增，待審不佔額度，審核另核對上限及本�
       INSERT INTO group_permissions VALUES (671,'attendance.view'),(671,'correction.review');`)
     await db.query('INSERT INTO employee_credentials(employee_id,password_hash) VALUES($1,$2)', ['FIX-1',hash])
     await db.query(`INSERT INTO admin_accounts(id,company_id,login,password_hash,employee_id)
-      VALUES (671,671,'reviewer',$1,NULL),(672,671,'linked',$1,'FIX-1')`, [hash])
+      VALUES (671,671,'reviewer@example.test',$1,NULL),(672,671,'linked',$1,'FIX-1')`, [hash])
     await db.exec('INSERT INTO admin_group_assignments(account_id,group_id,company_id,company_wide) VALUES (671,671,671,true),(672,671,671,true)')
     const today = taipeiDate(), month = new Date(Date.parse(today))
     month.setUTCDate(0)
@@ -50,8 +50,13 @@ test('補卡重送不新增，待審不佔額度，審核另核對上限及本�
       return String(res.headers['set-cookie']).split(';')[0]!
     }
     const employee = await login('/api/v1/session/login',{email:'fix@example.test'})
-    const reviewer = await login('/api/v2/admin/session/login',{login:'reviewer'})
+    const reviewer = await login('/api/v2/admin/session/login',{login:'reviewer@example.test'})
     const linked = await login('/api/v2/admin/session/login',{login:'linked'})
+    assert.equal((await post('/api/v2/admin/session/login',{login:'fix@example.test',password})).statusCode,401)
+    assert.equal((await post('/api/v1/session/login',{email:'reviewer@example.test',password})).statusCode,401)
+    assert.equal((await app.inject({url:'/api/v2/admin/session',headers:{cookie:employee}})).statusCode,401)
+    assert.equal((await app.inject({url:'/api/v1/session',headers:{cookie:reviewer}})).statusCode,401)
+    assert.equal((await app.inject({url:'/api/v2/admin/options/employees?companyId=671',headers:{cookie:reviewer}})).statusCode,404)
     const submit = async (date:string) => {
       const res=await post('/api/v1/employee-portal/corrections',{date,action:'in',time:'09:00',reason:'驗收補卡'},employee)
       assert.equal(res.statusCode,200,res.body)

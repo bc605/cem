@@ -69,12 +69,17 @@ export function registerEmployeePortal(app: FastifyInstance, db: Database) {
         const date=nextDay ? new Date(Date.parse(x.date)+86400000).toISOString().slice(0,10) : x.date
         const at=date+'T'+x.time+':00+08:00'
         check(Date.parse(at)<=Date.now(),'補卡時間不可在未來')
-        const prior=await tx.query(`SELECT 1 FROM attendance_punches WHERE employee_id=$1 AND work_date=$2 AND action=$3 UNION ALL SELECT 1 FROM employee_punch_requests WHERE employee_id=$1 AND work_date=$2 AND action=$3 AND status IN ('pending','approved')`,[id,x.date,x.action])
-        check(!prior.length,'已有此卡別紀錄或申請')
-        const [count]=await tx.query<{n:number}>("SELECT count(*)::int AS n FROM employee_punch_requests WHERE employee_id=$1 AND to_char(work_date,'YYYY-MM')=$2 AND status IN ('pending','approved')",[id,x.date.slice(0,7)])
-        check(count!.n<rule.monthlyLimit,'已達當月補卡次數上限')
-        await tx.query('INSERT INTO employee_punch_requests(employee_id,work_date,action,requested_at,reason) VALUES($1,$2,$3,$4,$5)',[id,x.date,x.action,at,x.reason])
-        return {ok:true}
+        const [prior]=await tx.query<{id:number;status:string;matches:boolean}>(`
+          SELECT id,status,requested_at=$4::timestamptz AND reason=$5 AS matches
+          FROM employee_punch_requests WHERE employee_id=$1 AND work_date=$2 AND action=$3
+          AND status IN ('pending','approved')`,[id,x.date,x.action,at,x.reason])
+        if (prior?.matches) return {ok:true,id:prior.id,status:prior.status}
+        if (prior) throw new ApiError(409,'已有此卡別的補卡申請')
+        const original=await tx.query('SELECT 1 FROM attendance_punches WHERE employee_id=$1 AND work_date=$2 AND action=$3',[id,x.date,x.action])
+        if (original.length) throw new ApiError(409,'已有此卡別的打卡紀錄')
+        const [created]=await tx.query<{id:number;status:string}>(`INSERT INTO employee_punch_requests
+          (employee_id,work_date,action,requested_at,reason) VALUES($1,$2,$3,$4,$5) RETURNING id,status`,[id,x.date,x.action,at,x.reason])
+        return {ok:true,id:created!.id,status:created!.status}
       })
     })
     api.get('/publications',async req => db.query(`SELECT p.id,p.kind,p.title,p.body,p.requires_ack AS "requiresAck",

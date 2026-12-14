@@ -67,7 +67,6 @@ test('v0.4 人員權限、同號隔離、憑證撤銷與跨公司預約異動', 
       employeeNo: '00013',
       name: '驗收員工',
       loginEmail: 'demo13@example.test',
-      initialPassword: password,
       companyId: 70,
       departmentId: 71,
       hireDate: '2025-01-01',
@@ -75,13 +74,14 @@ test('v0.4 人員權限、同號隔離、憑證撤銷與跨公司預約異動', 
       phone: '0900000000',
     }
     await request('employees', 403, { ...form, nationalId: 'hidden' })
+    await request('employees', 422, { ...form, initialPassword: password })
     const { employeeId: id } = await request('employees', 201, form)
     assert.notEqual(id, form.employeeNo)
     const path = 'employees/' + id
     const get = () => request(path)
     const emp = await get()
     assert.equal(emp.employeeNo, '00013')
-    assert.equal(emp.accountStatus, '已開通')
+    assert.equal(emp.accountStatus, '未開通')
     await request('employees', 409, { ...form, loginEmail: 'other@example.test' })
     await request('employees', 409, { ...form, employeeNo: 'x1' })
     assert.equal((await request('employees?search=x1')).total, 0)
@@ -90,8 +90,10 @@ test('v0.4 人員權限、同號隔離、憑證撤銷與跨公司預約異動', 
         expectedVersion: (await get()).version,
         reason: '驗收',
         ...(op === 'reset-password' ? { initialPassword: password + '2' } : {}),
+        ...(op === 'provision' ? { initialPassword: password } : {}),
       })
     await action('disable', 403)
+    await action('provision', 403)
     await db.exec(
       "INSERT INTO group_permissions SELECT 70,unnest(ARRAY['people.status','people.reset','people.edit','people.transfer'])"
     )
@@ -105,6 +107,11 @@ test('v0.4 人員權限、同號隔離、憑證撤銷與跨公司預約異動', 
       assert.equal(r.statusCode, status, r.body)
       return String(r.headers['set-cookie']).split(';')[0]!
     }
+    await session(password, 401)
+    await db.exec("INSERT INTO group_permissions VALUES(70,'people.activate')")
+    await action('provision')
+    assert.equal((await get()).accountStatus, '已開通')
+    assert.ok((await get()).version > emp.version)
     const empCookie = await session()
     await action('disable')
     await session(password, 401)

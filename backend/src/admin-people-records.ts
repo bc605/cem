@@ -51,7 +51,7 @@ const actionTable = {
   worklogs: 'attendance_work_logs',
   'schedule-review': 'employee_schedule_days',
 } as const
-async function approveCorrection(tx: SqlExecutor, id: number, employee: string) {
+async function approveCorrection(tx: SqlExecutor, id: number, employee: string, mayExceedLimit: boolean) {
   const [r] = await tx.query<{ date: string; action: 'in' | 'out'; at: Date }>(
     "SELECT work_date::text AS date,action,requested_at AS at FROM employee_punch_requests WHERE id=$1 AND status='pending' FOR UPDATE",
     [id]
@@ -64,6 +64,13 @@ async function approveCorrection(tx: SqlExecutor, id: number, employee: string) 
     !duty.config.options.correction.types.includes(r.action)
   )
     throw new ApiError(422, '當日制度不適用此補卡')
+  // The decision transaction already locks the employee row, serializing decisions on different requests.
+  const [approved] = await tx.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM employee_punch_requests WHERE employee_id=$1 AND status='approved' AND work_date>=date_trunc('month',$2::date) AND work_date<date_trunc('month',$2::date)+interval '1 month'",
+    [employee, r.date]
+  )
+  const exceeded = approved!.count >= duty.config.options.correction.monthlyLimit
+  if (exceeded && !mayExceedLimit) throw new ApiError(409, '已達當月補卡核准上限，需另有超限核准權')
   const prior = await tx.query<{ action: string; at: Date }>(
     'SELECT action,occurred_at AS at FROM attendance_punches WHERE employee_id=$1 AND work_date=$2',
     [employee, r.date]
@@ -82,6 +89,7 @@ async function approveCorrection(tx: SqlExecutor, id: number, employee: string) 
     "INSERT INTO attendance_punches(employee_id,work_date,action,duty_id,method,occurred_at,correction_id) VALUES($1,$2,$3,$4,'correction',$5,$6)",
     [employee, r.date, r.action, duty.id, r.at, id]
   )
+  return exceeded
 }
 export function registerPeopleRecords(
   api: FastifyInstance,
@@ -309,7 +317,11 @@ export function registerPeopleRecords(
         )
       } else if (kind === 'clock' && (action === 'approve' || action === 'reject')) {
         if (row.status !== 'pending') throw new ApiError(409, '此申請已處理')
-        if (action === 'approve') await approveCorrection(tx, id, row.employee)
+        if ((await tx.query('SELECT 1 FROM admin_accounts WHERE id=$1 AND employee_id=$2',[u.id,row.employee])).length)
+          throw new ApiError(403,'不可審核自己的補卡')
+        const exceeded = action === 'approve' && await approveCorrection(
+          tx, id, row.employee, may(u,'correction.exception',row.company,row.department)
+        )
         const status = action === 'approve' ? 'approved' : 'rejected'
         await tx.query('UPDATE employee_punch_requests SET status=$2 WHERE id=$1', [id, status])
         await audit(
@@ -319,7 +331,7 @@ export function registerPeopleRecords(
           'punch_request',
           String(id),
           { status: row.status },
-          { status },
+          { status, ...(exceeded ? { quotaException: true } : {}) },
           reason
         )
       } else throw new ApiError(422, '操作不適用於此紀錄')

@@ -431,11 +431,12 @@ export function registerAdminHr(
   api.post('/hr/employees', async (req, reply) => {
     const raw = req.body as Record<string, unknown>
     const { employeeNo, loginEmail, managerId, ...input } = raw
+    if (v2 && input.password !== undefined)
+      throw new ApiError(422, '請先建立員工主檔，再另外開通帳號')
     const { password, note, ...employee } = createSchema
       .extend({
         note: z.string().trim().max(1000).default(''),
-        email: z.email().transform((s) => s.toLowerCase()),
-        password: z.string().min(12).max(128),
+        password: v2 ? z.undefined().optional() : z.string().min(12).max(128),
       })
       .parse(
         v2
@@ -447,6 +448,7 @@ export function registerAdminHr(
             }
           : raw
       )
+    if (!v2 && !employee.email) throw new ApiError(422, '請填寫登入信箱')
     const number = employee.id
     if (v2) employee.id = randomUUID().replaceAll('-', '')
     const created = await write(req, async (tx, u) => {
@@ -493,16 +495,21 @@ export function registerAdminHr(
         "INSERT INTO employment_terms(employee_id,employee_no,company_id,department_id,from_date,source_event) VALUES($1,$2,$3,$4,$5,'hire')",
         [employee.id, number, employee.companyId, employee.departmentId, employee.hireDate]
       )
-      await tx.query('INSERT INTO employee_credentials(employee_id,password_hash) VALUES($1,$2)', [
-        employee.id,
-        await passwordHash(password),
-      ])
-      await audit(tx, actor(u), 'provision', 'employee_account', employee.id, {}, { enabled: true })
+      if (!v2) {
+        if (!may(u, 'people.activate', employee.companyId, employee.departmentId) &&
+            !may(u, 'people.credentials', employee.companyId, employee.departmentId))
+          throw new ApiError(403, '缺少員工帳號開通權')
+        await tx.query('INSERT INTO employee_credentials(employee_id,password_hash) VALUES($1,$2)', [
+          employee.id,
+          await passwordHash(password!),
+        ])
+        await audit(tx, actor(u), 'provision', 'employee_account', employee.id, {}, { enabled: true })
+      }
       return {
         id: employee.id,
         employeeId: employee.id,
         employeeNo: number,
-        credentialStatus: 'enabled',
+        credentialStatus: v2 ? 'unprovisioned' : 'enabled',
       }
     })
     return reply.code(201).send(created)
@@ -644,8 +651,7 @@ export function registerAdminHr(
             await tx.query('DELETE FROM employee_sessions WHERE employee_id=$1', [id])
           }
         }
-        if (data.action !== 'provision')
-          await tx.query('UPDATE employees SET version=version+1 WHERE id=$1', [id])
+        await tx.query('UPDATE employees SET version=version+1 WHERE id=$1', [id])
         await audit(
           tx,
           actor(u),

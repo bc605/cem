@@ -353,8 +353,7 @@
         const created = await adminCall(z.object({ id: z.string() }), 'hr/employees', {
           ...basics,
           employeeNo: f.id,
-          loginEmail: f.email,
-          initialPassword: f.password,
+          ...(f.email ? { loginEmail: f.email } : {}),
           hireDate: f.hireDate,
           companyId: f.companyId,
           departmentId: f.departmentId,
@@ -368,6 +367,7 @@
         dialog.value = false
         f.password = ''
         await router.push({ name: 'AdminPerson', params: { id: created.id } })
+        ElMessage.success('員工主檔已建立，帳號尚未開通')
       }
     } catch (e) {
       formError.value = (e as Error).message
@@ -814,9 +814,9 @@
             (!profileEdit && (!person || person.accountStatus === '未開通')) ||
             (profileEdit && permits('people.activate') && person?.accountStatus !== '未開通')
           "
-          >Mail（登入信箱）<el-input v-model.trim="form.email" type="email" required
+          >{{ person ? 'Mail（登入信箱）' : 'Mail（選填，開通時必填）' }}<el-input v-model.trim="form.email" type="email" :required="!!person"
         /></label>
-        <label v-if="!profileEdit"
+        <label v-if="person && !profileEdit"
           >{{ person?.accountStatus === '已開通' ? '新密碼' : '初始密碼'
           }}<el-input
             v-model="form.password"
@@ -834,7 +834,7 @@
       ><template #footer
         ><el-button @click="dialog = false">取消</el-button
         ><el-button native-type="submit" form="employee-editor" type="primary" :loading="saving">{{
-          profileEdit ? '儲存主檔' : person ? '儲存帳號' : '建立員工與帳號'
+          profileEdit ? '儲存主檔' : person ? '儲存帳號' : '建立員工主檔'
         }}</el-button></template
       ></el-dialog
     >

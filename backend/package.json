@@ -17,7 +17,7 @@
     "bootstrap-admin": "node dist/bootstrap-admin.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test --test-concurrency=2 tests/*.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0",

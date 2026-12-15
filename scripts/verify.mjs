@@ -10,7 +10,7 @@ if (!pnpm || process.versions.node !== engines.node ||
 }
 for (const [dir, tasks] of [
   ['backend', ['typecheck', 'test', 'build']],
-  ['hr-art-prototype', ['typecheck', 'test:hr', 'test:contract', 'build']]
+  ['hr-art-prototype', ['build', 'test:hr', 'test:contract']]
 ]) {
   for (const task of tasks) {
     const result = spawnSync(process.execPath, [pnpm, 'run', task], {

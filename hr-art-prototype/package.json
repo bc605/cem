@@ -7,10 +7,10 @@
     "pnpm": "11.25.0"
   },
   "scripts": {
-    "test:contract": "tsx --test scripts/core-api-contract.test.ts",
+    "test:contract": "node --import tsx --test scripts/core-api-contract.test.ts",
     "dev": "pnpm dev:admin",
     "dev:admin": "vite --mode admin --host 127.0.0.1 --port 5189 --strictPort",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "vite build && vue-tsc --noEmit",
     "serve": "vite preview",
     "lint": "eslint",
     "fix": "eslint --fix",
@@ -23,7 +23,7 @@
     "dev:employee": "vite --mode employee --host 127.0.0.1 --port 5188 --strictPort",
     "dev:prototype": "vite --mode prototype --host 127.0.0.1 --port 5186 --strictPort",
     "typecheck": "vue-tsc --noEmit",
-    "test:hr": "tsx --test scripts/hr-domain.test.ts scripts/hr-iteration2.test.ts scripts/hr-iteration3.test.ts scripts/hr-iteration4.test.ts scripts/hr-iteration5.test.ts scripts/hr-iteration6.test.ts scripts/hr-attendance-audit.test.ts scripts/hr-backend-core.test.ts"
+    "test:hr": "node --import tsx --test scripts/hr-domain.test.ts scripts/hr-iteration2.test.ts scripts/hr-iteration3.test.ts scripts/hr-iteration4.test.ts scripts/hr-iteration5.test.ts scripts/hr-iteration6.test.ts scripts/hr-attendance-audit.test.ts scripts/hr-backend-core.test.ts"
   },
   "config": {
     "commitizen": {

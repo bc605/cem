@@ -6,6 +6,7 @@
 `pnpm --dir backend install --frozen-lockfile` 與
 `pnpm --dir hr-art-prototype install --frozen-lockfile`，並依下方說明建立前端 `.env`。
 在專案根目錄執行 `pnpm verify` 即可跑兩端型別檢查、測試、API 契約測試與建置。GitLab CI 使用相同入口。
+前端在乾淨副本應先執行 `pnpm --dir hr-art-prototype build`，由 Vite 產生型別宣告後自動跑 Vue 型別檢查；不必先手動執行 `vite build`。
 
 前端正式建置預設從同一來源的 `/api` 取得資料。若使用獨立 API 主機，請將
 `VITE_API_URL` 設為該 HTTPS 服務的基底網址，應用程式會自行附加 `/api/...`。
